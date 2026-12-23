@@ -80,6 +80,8 @@ pipeline {
                  description: 'Skip Ready journal verification (default false).')
     booleanParam(name: 'SKIP_TRACKER_UPDATE', defaultValue: false,
                  description: 'Passed to downstream release-tracker-workflow.')
+    booleanParam(name: 'TRACKER_DRIVEN', defaultValue: true,
+                 description: 'Passed to downstream release-tracker-workflow.')
     string(name: 'FIELD_CONFIG', defaultValue: 'release-tracker-workflow/config/qa_run_field_ids.yaml',
            description: 'Path to qa_run_field_ids.yaml in ceph-build checkout.')
   }
@@ -138,6 +140,7 @@ pipeline {
               booleanParam(name: 'SKIP_TRACKER_UPDATE', value: params.SKIP_TRACKER_UPDATE),
               string(name: 'CEPH_BUILD_BRANCH', value: params.CEPH_BUILD_BRANCH),
               string(name: 'FIELD_CONFIG', value: params.FIELD_CONFIG),
+              booleanParam(name: 'TRACKER_DRIVEN', value: params.TRACKER_DRIVEN),
             ],
           )
           currentBuild.description += " -> ${downstream_job} #${downstream.number}"

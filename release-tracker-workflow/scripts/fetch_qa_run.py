@@ -18,6 +18,7 @@ from redmine_custom_fields import (
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_CONFIG = SCRIPT_DIR.parent / "config" / "qa_run_field_ids.yaml"
+ALLOWED_TRACKERS = frozenset({"QA Run", "Release QA"})
 
 
 def split_suites(raw: str) -> list[str]:
@@ -81,6 +82,19 @@ def build_plan(issue: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
     return plan
 
 
+def validate_plan(plan: dict[str, Any]) -> None:
+    tracker = (plan.get("tracker") or "").strip()
+    if tracker not in ALLOWED_TRACKERS:
+        raise ValueError(
+            f"tracker {tracker!r} is not allowed (expected one of {sorted(ALLOWED_TRACKERS)})"
+        )
+    if not (plan.get("integration_branch") or "").strip():
+        raise ValueError("ticket missing integration branch (QA Runs or Shaman Build)")
+    src = (plan.get("test_plan_source") or "explicit").strip()
+    if src == "git-trailers":
+        raise ValueError("test_plan_source git-trailers is not supported in this pipeline yet")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--issue-id", type=int, required=True)
@@ -102,6 +116,11 @@ def main() -> int:
 
     issue = fetch_issue(redmine_url, api_key, args.issue_id)
     plan = build_plan(issue, cfg)
+    try:
+        validate_plan(plan)
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 1
     text = json.dumps(plan, indent=2, sort_keys=True) + "\n"
     if args.out:
         args.out.write_text(text, encoding="utf-8")
