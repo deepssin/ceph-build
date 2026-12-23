@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from fetch_qa_run import build_plan, split_suites
+from fetch_qa_run import build_plan, split_suites, validate_plan
 from redmine_custom_fields import custom_field_value, load_config, resolve_field_id
 
 CONFIG = Path(__file__).resolve().parent.parent / "config" / "qa_run_field_ids.yaml"
@@ -55,6 +55,13 @@ class TestFieldMapping(unittest.TestCase):
         self.assertEqual(plan["ceph_branch"], "main")
         self.assertEqual(plan["suites"], ["smoke", "rados/verify"])
         self.assertEqual(plan["field_ids"]["qa_schedule_status"], 99)
+        validate_plan(plan)
+
+    def test_validate_rejects_bad_tracker(self) -> None:
+        plan = build_plan(SAMPLE_ISSUE, self.cfg)
+        plan["tracker"] = "Bug"
+        with self.assertRaises(ValueError):
+            validate_plan(plan)
 
 
 if __name__ == "__main__":
