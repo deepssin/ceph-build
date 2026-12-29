@@ -43,6 +43,8 @@ pipeline {
         string(name: 'SUITE_LIMIT', defaultValue: '1', description: '--limit for teuthology-suite.')
         string(name: 'SUITE_JOB_THRESHOLD', defaultValue: '', description: 'Optional: --job-threshold for teuthology-suite (non-negative integer). Empty = omit.')
         string(name: 'SUITE_SUBSET', defaultValue: '', description: 'Optional: --subset for teuthology-suite (e.g. 1/10000). Empty = omit.')
+        string(name: 'SUITE_PRIORITY', defaultValue: '', description: 'Optional teuthology-suite -p (e.g. 75 for QA). TRACKER_DRIVEN defaults to ticket field or 75.')
+        booleanParam(name: 'SUITE_FORCE_PRIORITY', defaultValue: false, description: 'Pass --force-priority to teuthology-suite.')
         string(name: 'SHAMAN_WAIT_TIMEOUT', defaultValue: '3600', description: 'Timeout in seconds for wait_for_shaman_sha1.py.')
         string(name: 'SHAMAN_WAIT_INTERVAL', defaultValue: '120', description: 'Poll interval in seconds for wait_for_shaman_sha1.py.')
         string(name: 'SHAMAN_WAIT_PLATFORMS', defaultValue: 'ubuntu-noble-default,centos-9-default', description: 'Comma-separated platforms for wait_for_shaman_sha1.py --platform (must match Shaman, e.g. ubuntu-jammy for older branches).')
@@ -104,6 +106,8 @@ pipeline {
                     env.PLAN_MACHINE_TYPE = plan.suite_machine_type?.toString()?.trim() ?: ''
                     env.PLAN_SUITE_LIMIT = plan.suite_limit?.toString()?.trim() ?: ''
                     env.PLAN_SUITE_SUBSET = plan.suite_subset?.toString()?.trim() ?: ''
+                    env.PLAN_SUITE_PRIORITY = plan.suite_priority?.toString()?.trim() ?: '75'
+                    env.PLAN_SUITE_FORCE_PRIORITY = plan.suite_force_priority?.toString()?.trim() ?: ''
                     if (!env.PLAN_CEPH_BRANCH) {
                         error('QA ticket plan missing integration branch')
                     }
@@ -598,6 +602,11 @@ String qaTrackerIssueId() {
     return (params.TRACKER_ISSUE_ID?.trim() ?: env.PLAN_ISSUE_ID?.trim() ?: '')
 }
 
+boolean redmineTruthy(String value) {
+    def v = (value ?: '').trim().toLowerCase()
+    return v in ['1', 'true', 'yes']
+}
+
 String qaRunFinishedStatus() {
     if (currentBuild.currentResult != 'SUCCESS') {
         return 'failed'
@@ -662,7 +671,16 @@ def scheduleSuiteOnly(String branch, String sha1, String suiteName) {
         def subset = (env.PLAN_LOADED == 'true' && env.PLAN_SUITE_SUBSET?.trim())
             ? env.PLAN_SUITE_SUBSET.trim()
             : (params.SUITE_SUBSET?.trim() ?: '')
-        withEnv([
+        def suitePriority = ''
+        if (env.PLAN_LOADED == 'true') {
+            suitePriority = env.PLAN_SUITE_PRIORITY?.trim() ?: '75'
+        } else if (params.SUITE_PRIORITY?.trim()) {
+            suitePriority = params.SUITE_PRIORITY.trim()
+        }
+        def forcePriority = (env.PLAN_LOADED == 'true')
+            ? redmineTruthy(env.PLAN_SUITE_FORCE_PRIORITY)
+            : params.SUITE_FORCE_PRIORITY
+        def runEnv = [
             "SUITE_NAME=${suiteName}",
             "CEPH_BRANCH=${branch}",
             "CEPH_SHA1=${sha1}",
@@ -674,7 +692,14 @@ def scheduleSuiteOnly(String branch, String sha1, String suiteName) {
             "SUITE_SHA=${suiteSha}",
             "SUITE_JOB_THRESHOLD=${jobThreshold}",
             "SUITE_SUBSET=${subset}",
-        ]) {
+        ]
+        if (suitePriority) {
+            runEnv << "SUITE_PRIORITY=${suitePriority}"
+        }
+        if (forcePriority) {
+            runEnv << 'SUITE_FORCE_PRIORITY=true'
+        }
+        withEnv(runEnv) {
             sh(script: "bash \"${runner}\" > \"${outFile}\" 2>&1; true", returnStatus: true)
         }
         def out = readFile(outFile)

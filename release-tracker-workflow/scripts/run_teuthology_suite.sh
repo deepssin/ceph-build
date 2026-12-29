@@ -2,6 +2,7 @@
 # Run teuthology-suite with fixed argv, intended for Jenkins.
 # Required env -  VIRTUALENV_PATH, SUITE_NAME, CEPH_BRANCH, CEPH_SHA1
 # Optional - OVERRIDE_YAML, MACHINE_TYPE, CEPH_REPO, SUITE_LIMIT, SUITE_JOB_THRESHOLD, SUITE_SUBSET,
+# SUITE_PRIORITY (-p), SUITE_FORCE_PRIORITY (true for --force-priority),
 # SUITE_REPO (--suite-repo), SUITE_SHA (--suite-sha1).
 # Job params map via the Jenkinsfile.
 set -euo pipefail
@@ -68,6 +69,12 @@ if [[ -n "${SUITE_SUBSET:-}" ]]; then
     exit 1
   fi
 fi
+if [[ -n "${SUITE_PRIORITY:-}" ]]; then
+  if [[ ! "${SUITE_PRIORITY}" =~ ^[0-9]+$ ]]; then
+    echo "run_teuthology_suite.sh: invalid SUITE_PRIORITY (non-negative integer): ${SUITE_PRIORITY}" >&2
+    exit 1
+  fi
+fi
 
 set -- \
   "${TEUTHOLOGY_SUITE}" \
@@ -83,6 +90,9 @@ fi
 if [[ -n "${SUITE_SUBSET:-}" ]]; then
   set -- "$@" --subset "${SUITE_SUBSET}"
 fi
+if [[ -n "${SUITE_PRIORITY:-}" ]]; then
+  set -- "$@" -p "${SUITE_PRIORITY}"
+fi
 
 set -- "$@" --sha1 "${CEPH_SHA1}"
 
@@ -91,6 +101,9 @@ if [[ -n "${SUITE_REPO:-}" ]]; then
 fi
 if [[ -n "${SUITE_SHA:-}" ]]; then
   set -- "$@" --suite-sha1 "${SUITE_SHA}"
+fi
+if [[ "${SUITE_FORCE_PRIORITY:-}" == "true" ]]; then
+  set -- "$@" --force-priority
 fi
 if [[ -n "${OVERRIDE_YAML:-}" ]]; then
   set -- "$@" "${OVERRIDE_YAML}"
