@@ -1,6 +1,9 @@
 Release Tracker Workflow
 ========================
 
+Tracker-driven QA runs use teuthology priority **75** by default (ticket override via Suite Priority).
+Nightly and low-priority cron jobs elsewhere keep **800+**; do not raise those from this pipeline.
+
 A Jenkins pipeline that automates RC (release candidate) testing for Ceph release trackers:
 
 - Resolve or accept a Ceph SHA1 (optional **CEPH_SHA1**; must exist on Shaman).
